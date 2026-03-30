@@ -544,11 +544,18 @@ random_day = blue_data_clean %>%
   slice_sample(n = 1) %>% 
   pull(date)
 
+# make the chosen day explicit and timezone-stable
+random_day = as.Date(random_day)
+day_start = as.POSIXct(paste(random_day, "00:00:00"), tz = "Europe/Berlin")
+day_end   = day_start + 23 * 60 * 60
+
 # Okay, we select relevant apps and date
 day_data = blue_data_clean %>%
-  filter(app_name %in% c("Instagram", "YouTube", "WhatsApp", "Facebook"),
-         date == random_day) %>%
-  # we make sure that we have the proper timeformat
+  mutate(date = as.Date(date)) %>%
+  filter(
+    app_name %in% c("Instagram", "YouTube", "WhatsApp", "Facebook"),
+    date == random_day
+  ) %>%
   mutate(
     start_time = as.POSIXct(start_time, tz = "Europe/Berlin"),
     end_time   = as.POSIXct(end_time, tz = "Europe/Berlin"),
@@ -590,14 +597,19 @@ hourly_data = day_data %>%
     across(c(upper_ci, lower_ci), ~ifelse(n <= 1, mean_hour_share, .x))
   ) %>%
   # complete missing cases
-  complete(
-    hour = seq.POSIXt(as.POSIXct(random_day, tz = "Europe/Berlin"),
-                      as.POSIXct(random_day, tz = "Europe/Berlin") + hours(23),
-                      by = "hour"),
-    app_name,
-    # fill with 0
-    fill = list(mean_hour_share = 0, sd_hour_share = NA, n = 0, se_hour_share = NA, critical_t = NA, lower_ci = 0, upper_ci = 0)
-  ) 
+complete(
+  hour = seq(from = day_start, to = day_end, by = "hour"),
+  app_name,
+  fill = list(
+    mean_hour_share = 0,
+    sd_hour_share = NA,
+    n = 0,
+    se_hour_share = NA,
+    critical_t = NA,
+    lower_ci = 0,
+    upper_ci = 0
+  )
+)
 
 plot5 = ggplot(hourly_data, aes(x = hour, y = mean_hour_share)) +
   geom_ribbon(
